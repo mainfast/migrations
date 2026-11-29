@@ -32,6 +32,13 @@ Every finding carries a one-line fix.
 | Rails | `db/migrate/<timestamp>_name.rb`, `db/<name>_migrate/` | `duplicate-version`, `duplicate-name` (error), `out-of-order` (**warning**) |
 | Flyway | `V<version>__desc.sql` (numeric by segment, `1_1` == `1.1`) | `duplicate-version` (error), `out-of-order` (**warning**) |
 | Drizzle | `meta/_journal.json` + `meta/*_snapshot.json` | `journal-fork` (**error**), `duplicate-idx`, `sql-not-in-journal`, `entry-without-sql`, `snapshot-fork`, `snapshot-missing-parent`, `journal-unreadable` (error), `idx-not-sequential`, `when-out-of-order` (warning) |
+| TypeORM | `<13-digit timestamp>-Name.ts` (or `.js`) classes that implement `MigrationInterface` | `duplicate-name`, `name-without-timestamp` (error), `duplicate-timestamp` (warning), `out-of-order` (**warning**) |
+
+When no migrations of these frameworks are found, the check passes and says so
+plainly: "nothing checked" in the CLI, "No migrations found for a supported
+framework: nothing checked" in the commit status. If the repository has a tool
+it does not read (Knex, Sequelize, Liquibase, Ecto, golang-migrate or dbmate),
+the report names it. `mainfast doctor` warns about both.
 
 Examples, each with main having moved since the branch forked:
 
@@ -60,6 +67,12 @@ Examples, each with main having moved since the branch forked:
   (`journal-fork`): the branch snapshot was built against a schema that is no
   longer main's. Fix: merge main, union the journal entries by tag, re-index
   `idx`, fix the branch snapshot's single `prevId`.
+- **TypeORM**: main added `1700000002000-AddEmail.ts`; the branch added
+  `1700000001000-AddPhone.ts`. `migration:run` still runs the branch migration
+  on databases that already ran main's, so environments apply them in
+  different orders (warning by default). Two migrations with the same class
+  name are an error: TypeORM throws "Duplicate migrations". Fix: regenerate the
+  branch migration on top of main.
 
 ## Quick start
 
@@ -145,7 +158,7 @@ instead. Reference: [`../docs/config.md`](https://github.com/mainfast/mainfast/b
 
 ```yaml
 migrations:
-  frameworks: auto          # or [alembic, django, prisma, rails, flyway, drizzle]
+  frameworks: auto          # or [alembic, django, prisma, rails, flyway, drizzle, typeorm]
   paths:                    # replaces autodetect for that framework
     alembic: [services/api/alembic/versions]
   ignore: [legacy/**]
@@ -156,15 +169,16 @@ migrations:
 ```
 
 `outOfOrder` sets the severity of an ordering conflict (`out-of-order` for
-Prisma, Rails, Flyway; `journal-fork` for Drizzle). Defaults: Rails `warning`,
-Flyway `warning`, Prisma `error`, Drizzle `error`. Alembic and Django ledgers
+Prisma, Rails, Flyway, TypeORM; `journal-fork` for Drizzle). Defaults: Rails `warning`,
+Flyway `warning`, TypeORM `warning`, Prisma `error`, Drizzle `error`. Alembic and Django ledgers
 are graphs without a version order: their forks (`multiple-heads`,
 `multiple-leaves`) break `upgrade` / `migrate` outright and are always errors,
 so their `outOfOrder` entries (default `error`) currently change nothing.
 
 Autodetect: Alembic is a `versions/` directory with an `env.py` beside it (or
 scripts that declare `down_revision`); Django is any `migrations/NNNN_*.py`
-directory; the others go by file pattern. A Django app's label is the `label` in
+directory; TypeORM is a `<13-digit timestamp>-*.ts` file whose text names
+`MigrationInterface`; the others go by file pattern. A Django app's label is the `label` in
 its `AppConfig` (`apps.py`), else the directory name, else the label its
 migrations' dependencies use.
 

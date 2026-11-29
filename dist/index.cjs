@@ -6348,15 +6348,15 @@ var require_parser = __commonJS({
     var node_process = require("process");
     var cst = require_cst();
     var lexer = require_lexer();
-    function includesToken(list4, type) {
-      for (let i = 0; i < list4.length; ++i)
-        if (list4[i].type === type)
+    function includesToken(list5, type) {
+      for (let i = 0; i < list5.length; ++i)
+        if (list5[i].type === type)
           return true;
       return false;
     }
-    function findNonEmptyIndex(list4) {
-      for (let i = 0; i < list4.length; ++i) {
-        switch (list4[i].type) {
+    function findNonEmptyIndex(list5) {
+      for (let i = 0; i < list5.length; ++i) {
+        switch (list5[i].type) {
           case "space":
           case "comment":
           case "newline":
@@ -7608,7 +7608,7 @@ function parseExtends(raw) {
 }
 
 // src/types.ts
-var FRAMEWORKS = ["alembic", "django", "prisma", "rails", "flyway", "drizzle"];
+var FRAMEWORKS = ["alembic", "django", "prisma", "rails", "flyway", "drizzle", "typeorm"];
 
 // src/config.ts
 var POLICIES = ["error", "warning", "off"];
@@ -7618,7 +7618,8 @@ var DEFAULT_OUT_OF_ORDER = {
   prisma: "error",
   rails: "warning",
   flyway: "warning",
-  drizzle: "error"
+  drizzle: "error",
+  typeorm: "warning"
 };
 var KNOWN_KEYS = ["enabled", "frameworks", "paths", "ignore", "outOfOrder", "label"];
 var DEFAULT_CONFIG = {
@@ -7642,10 +7643,10 @@ function parseConfig(text) {
   const raw = loadSection(text, CONFIG_SECTION, { known: KNOWN_KEYS });
   const cfg = { ...DEFAULT_CONFIG, paths: {}, outOfOrder: { ...DEFAULT_OUT_OF_ORDER } };
   if (raw.frameworks !== void 0 && raw.frameworks !== "auto") {
-    const list4 = strList(raw.frameworks, `${CONFIG_SECTION}.frameworks`);
-    const bad = list4.filter((f) => !isFramework(f));
+    const list5 = strList(raw.frameworks, `${CONFIG_SECTION}.frameworks`);
+    const bad = list5.filter((f) => !isFramework(f));
     if (bad.length) throw new Error(`${CONFIG_SECTION}.frameworks: unknown ${bad.join(", ")} (known: ${FRAMEWORKS.join(", ")})`);
-    cfg.frameworks = list4;
+    cfg.frameworks = list5;
   }
   if (raw.paths !== void 0) {
     if (typeof raw.paths !== "object" || raw.paths === null || Array.isArray(raw.paths))
@@ -7695,19 +7696,19 @@ function groupBy(xs, key) {
   const m = /* @__PURE__ */ new Map();
   for (const x of xs) {
     const k = key(x);
-    const list4 = m.get(k);
-    if (list4) list4.push(x);
+    const list5 = m.get(k);
+    if (list5) list5.push(x);
     else m.set(k, [x]);
   }
   return m;
 }
-function outOfOrder(framework, ctx, list4, cmp, explain, hint) {
+function outOfOrder(framework, ctx, list5, cmp, explain, hint) {
   const severity = ctx.outOfOrder;
   if (severity === "off") return [];
-  const baseSet = new Set(list4(ctx.base, ctx.root).map((v) => v.path));
-  const mainList = list4(ctx.main, ctx.root);
+  const baseSet = new Set(list5(ctx.base, ctx.root).map((v) => v.path));
+  const mainList = list5(ctx.main, ctx.root);
   const mainPaths = new Set(mainList.map((v) => v.path));
-  const branchAdded = list4(ctx.head, ctx.root).filter((v) => !baseSet.has(v.path) && !mainPaths.has(v.path));
+  const branchAdded = list5(ctx.head, ctx.root).filter((v) => !baseSet.has(v.path) && !mainPaths.has(v.path));
   if (!branchAdded.length || !mainList.length) return [];
   const latest = mainList.reduce((a, b) => cmp(a.version, b.version) >= 0 ? a : b);
   const stale = branchAdded.filter((v) => cmp(v.version, latest.version) <= 0);
@@ -7774,15 +7775,15 @@ var alembic = {
     const revs = revisions(tree, root);
     const findings = [];
     const byId = groupBy(revs, (r) => r.revision);
-    for (const [id, list4] of byId) {
-      if (list4.length > 1)
+    for (const [id, list5] of byId) {
+      if (list5.length > 1)
         findings.push({
           framework: "alembic",
           root,
           code: "duplicate-revision",
           severity: "error",
-          message: `revision id ${id} is declared by ${list4.length} scripts`,
-          files: list4.map((r) => r.path),
+          message: `revision id ${id} is declared by ${list5.length} scripts`,
+          files: list5.map((r) => r.path),
           hint: "Give one of the scripts a fresh revision id.",
           key: `alembic:${root}:dup:${id}`
         });
@@ -7884,17 +7885,17 @@ var django = {
     const app = migs[0]?.app ?? basename(dirname(root));
     const findings = [];
     const names = new Set(migs.flatMap((m) => [m.name, ...m.replaces.filter(([a]) => a === app).map(([, n]) => n)]));
-    for (const [num, list4] of groupBy(migs, (m) => m.number)) {
-      if (list4.length > 1 && /^\d{4}$/.test(num))
+    for (const [num, list5] of groupBy(migs, (m) => m.number)) {
+      if (list5.length > 1 && /^\d{4}$/.test(num))
         findings.push({
           framework: "django",
           root,
           code: "duplicate-number",
           severity: "warning",
-          message: `app "${app}" has ${list4.length} migrations numbered ${num}: ${list4.map((m) => m.name).join(", ")}`,
-          files: list4.map((m) => m.path),
+          message: `app "${app}" has ${list5.length} migrations numbered ${num}: ${list5.map((m) => m.name).join(", ")}`,
+          files: list5.map((m) => m.path),
           hint: "Renumber the branch migration after main's latest and point its dependency at it.",
-          key: `django:${root}:dupnum:${list4.map((m) => m.name).sort().join(",")}`
+          key: `django:${root}:dupnum:${list5.map((m) => m.name).sort().join(",")}`
         });
     }
     for (const m of migs) {
@@ -7987,17 +7988,17 @@ var drizzle = {
       return findings;
     }
     const entries = journal.entries;
-    for (const [idx, list4] of groupBy(entries, (e) => String(e.idx))) {
-      if (list4.length > 1)
+    for (const [idx, list5] of groupBy(entries, (e) => String(e.idx))) {
+      if (list5.length > 1)
         findings.push({
           framework: "drizzle",
           root,
           code: "duplicate-idx",
           severity: "error",
-          message: `journal idx ${idx} is used by ${list4.length} entries: ${list4.map((e) => e.tag).join(", ")}`,
+          message: `journal idx ${idx} is used by ${list5.length} entries: ${list5.map((e) => e.tag).join(", ")}`,
           files: [jp],
           hint: "Union the entries by tag, re-index idx 0..n-1 in `when` order, and regenerate the branch snapshot so its prevId is main's latest id.",
-          key: `drizzle:${root}:dupidx:${list4.map((e) => e.tag).sort().join(",")}`
+          key: `drizzle:${root}:dupidx:${list5.map((e) => e.tag).sort().join(",")}`
         });
     }
     const idxs = entries.map((e) => e.idx);
@@ -8062,17 +8063,17 @@ var drizzle = {
       }
     });
     const ids = new Set(snaps.map((s) => s.id).filter(Boolean));
-    for (const [prev, list4] of groupBy(snaps.filter((s) => s.prevId), (s) => s.prevId)) {
-      if (list4.length > 1)
+    for (const [prev, list5] of groupBy(snaps.filter((s) => s.prevId), (s) => s.prevId)) {
+      if (list5.length > 1)
         findings.push({
           framework: "drizzle",
           root,
           code: "snapshot-fork",
           severity: "error",
-          message: `${list4.length} snapshots claim prevId ${prev}: ${list4.map((s) => basename(s.path)).join(", ")}`,
-          files: list4.map((s) => s.path),
+          message: `${list5.length} snapshots claim prevId ${prev}: ${list5.map((s) => basename(s.path)).join(", ")}`,
+          files: list5.map((s) => s.path),
           hint: "Point the branch snapshot's prevId at main's latest snapshot id (or regenerate it with drizzle-kit generate after merging main).",
-          key: `drizzle:${root}:fork:${prev}:${list4.length}`
+          key: `drizzle:${root}:fork:${prev}:${list5.length}`
         });
     }
     for (const s of snaps)
@@ -8265,8 +8266,90 @@ var rails = {
   }
 };
 
+// src/frameworks/typeorm.ts
+var FILE3 = /(^|\/)\d{13}-[^/]+\.[cm]?[jt]s$/;
+var isMigrationFile = (f) => FILE3.test(f) && !/\.d\.[cm]?ts$/.test(f);
+var isTypeorm = (text) => text !== void 0 && /\bMigrationInterface\b/.test(text);
+function migrationName(text, file) {
+  const head = text.split(/\bup\s*\(/)[0];
+  const prop = head.match(/\bname\s*=\s*(['"`])([^'"`]+)\1/)?.[2];
+  const cls = text.match(/\bclass\s+([A-Za-z_$][\w$]*)/)?.[1];
+  return prop ?? cls ?? basename(file).replace(/\.[^.]+$/, "");
+}
+function list4(tree, root) {
+  const out = [];
+  for (const f of tree.under(root)) {
+    if (dirname(f) !== root || !isMigrationFile(f)) continue;
+    const text = tree.read(f);
+    if (!isTypeorm(text)) continue;
+    const name = migrationName(text, f);
+    out.push({ name, version: name.match(/(\d{13})$/)?.[1] ?? basename(f).slice(0, 13), path: f });
+  }
+  return out;
+}
+var typeorm = {
+  id: "typeorm",
+  detect(files, read) {
+    return uniq(files.filter((f) => isMigrationFile(f) && isTypeorm(read(f))).map(dirname));
+  },
+  inspect(tree, root) {
+    const findings = [];
+    const migs = list4(tree, root);
+    for (const [n, l] of groupBy(migs, (m) => m.name)) {
+      if (l.length > 1)
+        findings.push({
+          framework: "typeorm",
+          root,
+          code: "duplicate-name",
+          severity: "error",
+          message: `${l.length} migrations are named ${n} (${l.map((m) => basename(m.path)).join(", ")}); TypeORM throws "Duplicate migrations"`,
+          files: l.map((m) => m.path),
+          hint: "Regenerate the branch migration on top of main (typeorm migration:generate gives it a fresh timestamp and class name).",
+          key: `typeorm:${root}:dupname:${n}`
+        });
+    }
+    for (const [v, l] of groupBy(migs, (m) => m.version)) {
+      if (l.length > 1 && new Set(l.map((m) => m.name)).size === l.length)
+        findings.push({
+          framework: "typeorm",
+          root,
+          code: "duplicate-timestamp",
+          severity: "warning",
+          message: `${l.length} migrations share timestamp ${v} (${l.map((m) => basename(m.path)).join(", ")}); the order TypeORM runs them in is not defined`,
+          files: l.map((m) => m.path),
+          hint: "Give the branch migration a newer timestamp, in its file name and its class name.",
+          key: `typeorm:${root}:dupts:${v}`
+        });
+    }
+    for (const m of migs) {
+      if (!/\d{13}$/.test(m.name))
+        findings.push({
+          framework: "typeorm",
+          root,
+          code: "name-without-timestamp",
+          severity: "error",
+          message: `${basename(m.path)}: the migration name ${m.name} does not end in a 13-digit timestamp; TypeORM refuses to load it`,
+          files: [m.path],
+          hint: "End the class name (and the `name` property, if set) with the timestamp from the file name.",
+          key: `typeorm:${root}:nots:${m.path}`
+        });
+    }
+    return findings;
+  },
+  compare(ctx) {
+    return outOfOrder(
+      "typeorm",
+      ctx,
+      list4,
+      compareDigits,
+      "TypeORM still runs it on databases that already ran the newer one, so environments apply migrations in different orders.",
+      "Regenerate the branch migration on top of main so its timestamp is newer."
+    );
+  }
+};
+
 // src/frameworks/index.ts
-var frameworks = { alembic, django, prisma, rails, flyway, drizzle };
+var frameworks = { alembic, django, prisma, rails, flyway, drizzle, typeorm };
 
 // src/git.ts
 var import_node_child_process = require("node:child_process");
@@ -8440,6 +8523,21 @@ function discoverRoots(main, head, config) {
   }
   return out;
 }
+var UNSUPPORTED = [
+  { tool: "knex", test: /(^|\/)knexfile\.[cm]?[jt]s$/ },
+  { tool: "sequelize", test: /(^|\/)\.sequelizerc$/ },
+  { tool: "liquibase", test: /(^|\/)(db\.)?changelog(-master)?\.(xml|ya?ml|json|sql)$/ },
+  { tool: "ecto", test: /(^|\/)priv\/repo\/migrations\/\d+_[^/]+\.exs$/ },
+  { tool: "golang-migrate or dbmate", test: /(^|\/)\d+_[^/]+\.up\.sql$/ }
+];
+function unsupportedTools(files) {
+  const out = [];
+  for (const { tool, test } of UNSUPPORTED) {
+    const hit = files.find((f) => test.test(f) && !f.includes("node_modules/"));
+    if (hit) out.push(`${tool} (${hit})`);
+  }
+  return out;
+}
 function analyze(opts) {
   const mainSha = revParse(opts.repo, opts.mainRef);
   const headSha = revParse(opts.repo, opts.headRef);
@@ -8478,6 +8576,8 @@ function analyzeTrees(opts) {
     head: { ref: opts.headRef, sha: headSha },
     mergeBase: baseSha,
     roots,
+    checked: roots.length > 0,
+    unsupported: roots.length ? [] : unsupportedTools(head.files()),
     findings: unique,
     preExisting
   };
@@ -8542,7 +8642,9 @@ function toMarkdown(r, opts = {}) {
   lines.push(`### ${opts.title ?? PRODUCT}`);
   lines.push("");
   if (!r.roots.length) {
-    lines.push("No migrations found for a supported framework.");
+    lines.push(`**Nothing was checked:** no migrations found for a supported framework (${FRAMEWORKS.join(", ")}).`);
+    if (r.unsupported?.length) lines.push("", `Found ${r.unsupported.map((u) => mdInline(u, 200)).join(", ")}, which ${PRODUCT} does not read yet.`);
+    lines.push("", `If your migrations live elsewhere, set \`migrations.paths\` in \`.mainfast.yml\`. [docs](${DOCS_URL})`);
     return lines.join("\n");
   }
   lines.push(
@@ -8771,7 +8873,7 @@ Resolved: migrations are consistent with ${mdCode(report.main.ref)} at ${report.
     await o.gh.request("POST", `${base}/statuses/${report.head.sha}`, {
       state,
       context: STATUS_CONTEXT,
-      description: (stale ? `${plural3(errors, "migration error")} against ${report.main.ref}` : `Migrations consistent with ${report.main.ref}`).slice(0, 140),
+      description: (stale ? `${plural3(errors, "migration error")} against ${report.main.ref}` : report.roots.length ? `Migrations consistent with ${report.main.ref}` : "No migrations found for a supported framework: nothing checked").slice(0, 140),
       target_url: o.targetUrl
     });
     result.status = state;
