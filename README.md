@@ -94,9 +94,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with: { fetch-depth: 0 }
-      - uses: mainfast/migrations@v0
+        with: { fetch-depth: 0 }   # credentials stay: the action fetches refs/pull/<n>/head
+      # Pinned to the v0.4.1 release commit. To follow every v0 release instead, use mainfast/migrations@v0.
+      - uses: mainfast/migrations@30e4eb27f5ec4a1fcb5409d0833c1a7cb61a8cef # v0.4.1
 ```
+
+The action is pinned to the commit of a release, as `npx mainfast init` writes it (the commits:
+[pinned releases](https://github.com/mainfast/mainfast/blob/main/README.md#pinned-releases)), so a new release reaches your workflow only
+through a change you review. `mainfast/migrations@v0` follows every v0 release instead; then
+whoever can move that tag decides what runs with your workflow's token, so use it only if you
+accept that. The checkout keeps its credentials (unlike Intact's `persist-credentials: false`):
+the action fetches main and `refs/pull/<n>/head` with git, which needs the token on a private
+repository. Only the pinned action runs after it.
 
 Then make the check blocking: after the first run, require the `mainfast/migrations` status in
 branch protection (see [What actually blocks a merge](#what-actually-blocks-a-merge)). Full example
@@ -121,18 +130,36 @@ only when branch protection (or a ruleset) requires it. After the first run,
 add `mainfast/migrations` under *Settings > Branches > main > Require status
 checks to pass* (or the ruleset equivalent).
 
+Require it **from a source**: GitHub Actions (app id `15368`) for this action, which posts the
+status with the workflow's token, or the Mainfast App (app id `5655650`) for the hosted App. In a
+ruleset that is the source next to the check (`integration_id` in the API). Required from any
+source, a `mainfast/migrations` status posted by anyone with write access, or by a job a PR adds
+to its own workflow, satisfies it. Also require review of `.github/workflows/` changes
+(CODEOWNERS), since a PR's own workflow file runs on `pull_request`. Rollcall reports a required
+Mainfast check with no source (`unpinned-source`).
+
 - **`pull_request`** (mode `check`): fetches current main and the PR head,
   writes the job summary, annotates the migration files, sets outputs `ok` and
   `report`, keeps one PR comment up to date, adds/removes the stale label, sets
   `mainfast/migrations` on the head (failure on errors, success otherwise), and
-  fails the step on errors (`fail-on: error | warning | never`).
-- **`push` to main** (mode `recheck-open-prs`): lists open PRs into main
-  (`GET /repos/{o}/{r}/pulls?state=open&base=main`), fetches every head in one
-  `git fetch`, re-runs the check, and on every PR sets `mainfast/migrations`:
-  **failure** on the ones that went stale (plus the comment and the label),
-  **success** on the clean ones (their label is removed and the Mainfast comment is
-  marked resolved). The push job itself does not fail; the statuses do the
-  blocking. Output `stale-prs`.
+  fails the step on errors (`fail-on: error | warning | never`). With
+  `fail-on: warning` a warning fails the status too. If main moves while the
+  check runs, it checks again against the new main; if main keeps moving, it
+  posts **pending**, never success for an older main (also when main's tip cannot be read).
+- **`push` to main** (mode `recheck-open-prs`): lists every open PR into main
+  (`GET /repos/{o}/{r}/pulls?state=open&base=main`, all pages; `max-prs` caps it),
+  fetches every head in one `git fetch`, re-runs the check, and on every PR sets
+  `mainfast/migrations`: **failure** on the ones that went stale (plus the comment
+  and the label), **success** on the clean ones (their label is removed and the
+  Mainfast comment is marked resolved), and **error** on a PR that could not be
+  checked (its head could not be fetched, or its analysis failed or ran over its
+  120 s budget). Before posting, it confirms that main and the PR's head are still
+  the commits it checked; if main moved (or its tip cannot be read), it posts nothing more and leaves the PRs
+  to the re-check for the newer push. The push job itself does not fail; the
+  statuses do the blocking. Output `stale-prs`.
+
+A migration file a PR adds or changes is read up to 256 KB; a bigger one is an
+error finding (`file-too-large`), never skipped as passing.
 
 The status is **on by default**. `status: false` turns it off (comment and
 label only; then nothing blocks). A stale PR becomes mergeable again when its

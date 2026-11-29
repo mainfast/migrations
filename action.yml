@@ -30,11 +30,11 @@ inputs:
     description: "Set the mainfast/migrations commit status on each PR head: failure when the PR's migrations conflict with main, success when clean. Only this status blocks a merge, once branch protection requires it. Needs statuses: write. false turns it off."
     default: "true"
   fail-on:
-    description: "error, warning or never: lowest finding level that fails the step (check mode)"
+    description: "error, warning or never: lowest finding level that fails the step (check mode) and the mainfast/migrations commit status (warning: any finding fails it)"
     default: error
   max-prs:
-    description: Most open PRs to re-check per push to main.
-    default: "50"
+    description: "Most open PRs to re-check per push to main. 0 (the default) re-checks every open PR; a PR left out keeps its older status."
+    default: "0"
 outputs:
   ok:
     description: "true when the merge keeps every migration history consistent (check mode)"
